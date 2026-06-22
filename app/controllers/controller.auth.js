@@ -2,32 +2,44 @@ import jwt from 'jsonwebtoken';
 import pool from '../config/db.js';
 import { verifyPassword } from '../utils/password.js';
 
-// Clave secreta (en producción usar process.env.JWT_SECRET)
-const SECRET = process.env.JWT_SECRET || 'mi_super_hiper_recontra_clave_secreta';
+const SECRET = process.env.JWT_SECRET || 'mi_clave_secreta_super_segura';
 
 export const login = async (req, res) => {
   try {
     const { correo, contrasena } = req.body;
 
+    // Validar que lleguen ambos datos
     if (!correo || !contrasena) {
-      return res.status(400).json({ error: 'Correo y contraseña son obligatorios' });
+      return res.status(400).json({ 
+        error: 'Correo y contraseña son obligatorios' 
+      });
     }
 
-    // Buscar al usuario por correo
-    const [rows] = await pool.query('SELECT * FROM usuario WHERE correo = ?', [correo]);
+    // Buscar usuario en BD
+    const [rows] = await pool.query(
+      'SELECT * FROM usuario WHERE correo = ?', 
+      [correo]
+    );
 
+    // Si no existe el usuario
     if (rows.length === 0) {
-      return res.status(401).json({ error: 'Credenciales incorrectas' });
+      return res.status(401).json({ 
+        error: 'Credenciales incorrectas' 
+      });
     }
 
     const usuario = rows[0];
+
+    // Verificar contraseña
     const passwordValida = verifyPassword(contrasena, usuario.contrasena);
 
     if (!passwordValida) {
-      return res.status(401).json({ error: 'Credenciales incorrectas' });
+      return res.status(401).json({ 
+        error: 'Credenciales incorrectas' 
+      });
     }
 
-    // Generar token (el payload no debe contener contraseñas)
+    // Generar JWT
     const token = jwt.sign(
       {
         id_usuario: usuario.id_usuario,
@@ -39,17 +51,19 @@ export const login = async (req, res) => {
       { expiresIn: '2h' }
     );
 
+    // Respuesta exitosa
     res.json({
       token,
       usuario: {
         id_usuario: usuario.id_usuario,
         nombre: usuario.nombre,
-        apellidos: usuario.apellidos,
         correo: usuario.correo,
         rol: usuario.rol
       }
     });
+
   } catch (error) {
-    res.status(500).json({ error: error.message });
+    console.error('Error en login:', error);
+    res.status(500).json({ error: 'Error interno del servidor' });
   }
 };
